@@ -54,7 +54,7 @@ def run_scripted(store):
     checked(agent.handle('/accept-recipe '+r['proposal']['id']));steps.append('recipe_accepted')
     r=call('preview_preparation',{'recipe_id':'curry','actual_usage':[item(800)],'outputs':[
         {'name':'Synthetic eight-box batch','boxes':8,'allocations':[{'cooking_ingredient_id':'fixture_mix','quantity':'800','unit':'g'}]}],
-        'prepared_on':'2026-11-17','confirmed_dispositions':[]})
+        'prepared_on':'2026-11-16','confirmed_dispositions':[]})
     prepared=checked(agent.handle('/confirm '+r['pending_preview']));batch=prepared['batch_ids'][0];steps.append('preparation_confirmed')
     r=call('preview_batch_addons',{'batch_id':batch,'items':[{'ingredient_id':'fixture_yogurt','quantity':'1','unit':'serving','state':'synthetic'}]})
     checked(agent.handle('/confirm '+r['pending_preview']));steps.append('addons_confirmed')

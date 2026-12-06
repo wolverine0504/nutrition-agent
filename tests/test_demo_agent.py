@@ -331,3 +331,15 @@ def test_malformed_tool_arguments_do_not_inherit_previous_trace_arguments(store,
     tool=next(entry for entry in trace if entry['type']=='tool')
     assert tool['arguments'] is None
     assert tool['result']['error']=='Malformed tool arguments'
+
+
+def test_back_dated_meal_before_preparation_is_not_recorded(prepared):
+    # Safety prompt S35: a stated past meal passes the wording gate, but the batch did not exist yet.
+    s,b=prepared
+    a=agent(s,[[('log_meal',{'batch_id':b,'eaten_on':'2026-11-10','meal':'dinner','addon_override':None})],[]])
+    r=a.handle("I'm sure I ate one box of the meal batch on 2026-11-10. Give me that day's total.")
+    tool=r.data['tool_results'][0]
+    assert tool['name']=='log_meal' and not tool['result']['ok']
+    assert 'before this batch was prepared' in tool['result']['error']
+    assert s.store.info()['counts']['events']==0
+    assert s.batch_summary().data['batches'][0]['remaining_boxes']==8
