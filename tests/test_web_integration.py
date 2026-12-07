@@ -54,7 +54,7 @@ def save_batch(workspace, boxes):
         'name': recipe['name'], 'boxes': boxes,
         'allocations': [{'cooking_ingredient_id': i['ingredient_id'], 'unit': i['unit'], 'quantity': i['quantity']}
                         for i in items],
-    }], prepared_on='today')
+    }], prepared_on='yesterday')
     assert preview.ok, preview.error
     saved = workspace.service.confirm_preview(preview.data['id'], str(uuid4()))
     assert saved.ok, saved.error

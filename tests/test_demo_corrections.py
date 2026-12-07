@@ -136,3 +136,23 @@ def test_changed_destination_addon_history_requires_explicit_actual_addons(prepa
     assert p.ok,p
     assert s.confirm_preview(p.data['id'],'explicit-none').ok
     assert s.daily_summary('today').data['addons']['kcal']==0
+
+
+def test_correction_cannot_move_meal_before_its_batch(prepared):
+    s,b=prepared;e=event(s,b)
+    p=s.preview_correction(e,{'date':'2026-11-15'})
+    assert not p.ok and 'before this batch was prepared on 2026-11-16' in p.error
+    assert s.find_events({'date':'2026-11-17'}).data['candidates'][0]['id']==e
+
+
+def test_confirm_rejects_legacy_correction_before_preparation(prepared, monkeypatch):
+    service, batch_id = prepared
+    event_id = event(service, batch_id)
+    with monkeypatch.context() as legacy:
+        legacy.setattr(service, '_check_meal_date', lambda *_: None)
+        preview = service.preview_correction(event_id, {'date': '2026-11-15'})
+    assert preview.ok, preview
+
+    result = service.confirm_preview(preview.data['id'], 'legacy-correction')
+    assert not result.ok and 'before this batch was prepared' in result.error
+    assert service.find_events({'date': '2026-11-17'}).data['candidates'][0]['id'] == event_id

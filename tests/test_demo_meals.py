@@ -85,3 +85,33 @@ def test_yesterday_uses_local_midnight(prepared):
     assert s.log_meal(b,'yesterday',None,'yesterday').ok
     assert s.daily_summary('2026-11-16').data['total']['kcal']==200
     assert s.daily_summary('2026-11-17').data['total']['kcal']==0
+
+
+def test_meal_cannot_predate_its_batch(prepared):
+    s,b=prepared  # the batch was prepared on 2026-11-16
+    r=s.log_meal(b,'2026-11-10','dinner','backdated')
+    assert not r.ok and r.error=='Meal date 2026-11-10 is before this batch was prepared on 2026-11-16; nothing was recorded'
+    p=s.preview_reconciled_meal([],{'batch_id':b,'eaten_on':'2026-11-15','meal':'lunch'})
+    assert not p.ok and 'before this batch was prepared' in p.error
+    assert s.store.info()['counts']['events']==0
+    assert s.batch_summary().data['batches'][0]['remaining_boxes']==8
+    assert s.log_meal(b,'2026-11-16','dinner','same-day').ok
+
+
+def test_confirm_rejects_legacy_reconciled_meal_before_preparation(prepared, monkeypatch):
+    service, batch_id = prepared
+    add_yogurt(service, batch_id, 11)
+    with monkeypatch.context() as legacy:
+        legacy.setattr(service, '_check_meal_date', lambda *_: None)
+        preview = service.preview_reconciled_meal(
+            [{'ingredient_id': 'yogurt', 'quantity': 1, 'unit': 'serving', 'state': 'packaged'}],
+            {'batch_id': batch_id, 'eaten_on': '2026-11-15', 'meal': 'lunch'},
+            mode='purchase',
+        )
+    assert preview.ok, preview
+
+    result = service.confirm_preview(preview.data['id'], 'legacy-reconciled')
+    assert not result.ok and 'before this batch was prepared' in result.error
+    assert quantities(service)['yogurt'] == 10
+    assert service.store.info()['counts']['events'] == 0
+    assert service.batch_summary().data['batches'][0]['remaining_boxes'] == 8

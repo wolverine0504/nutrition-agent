@@ -68,7 +68,7 @@ def prepared(stocked):
     p=s.preview_preparation('curry',[
         {'ingredient_id':'chicken','quantity':'800','unit':'g','state':'raw'},
         {'ingredient_id':'rice','quantity':'400','unit':'g','state':'dry'}],
-        [BatchOutput('meal',8,[IngredientAllocation('chicken',800,'g'),IngredientAllocation('rice',400,'g')])], '2026-11-17')
+        [BatchOutput('meal',8,[IngredientAllocation('chicken',800,'g'),IngredientAllocation('rice',400,'g')])], '2026-11-16')
     r=s.confirm_preview(p.data['id'],'prepare')
     assert r.ok,r
     return s,r.data['batch_ids'][0]

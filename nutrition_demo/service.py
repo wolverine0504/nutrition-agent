@@ -194,6 +194,14 @@ class NutritionService:
         if not row:raise ValueError('Unknown batch')
         return row
 
+    def _check_meal_date(self,c,batch_id,eaten_on):
+        # A box cannot be eaten before its batch was cooked, whatever the request says.
+        row=c.execute('SELECT r.prepared_on FROM batches b JOIN cooking_runs r ON r.id=b.cooking_run_id WHERE b.id=%s',
+                      (batch_id,)).fetchone()
+        if row and date.fromisoformat(eaten_on)<row['prepared_on']:
+            raise ValueError(f"Meal date {eaten_on} is before this batch was prepared on "
+                             f"{row['prepared_on'].isoformat()}; nothing was recorded")
+
     def _addons(self,c,batch_id):
         row=c.execute('SELECT version,data FROM batch_addons WHERE batch_id=%s ORDER BY version DESC LIMIT 1',(batch_id,)).fetchone()
         return row if row else {'version':0,'data':{'items':[]}}
@@ -329,17 +337,19 @@ class NutritionService:
     def _meal_payload(self,c,batch_id,eaten_on,meal=None,addon_override=None,*,check_stock=True):
         b=self._batch(c,batch_id)
         if b['remaining_boxes']<=0:raise ValueError('No boxes remaining')
+        day=self._day(eaten_on);self._check_meal_date(c,batch_id,day)
         addons=self._addons(c,batch_id)
         items=addons['data']['items'] if addon_override is None else self._items(addon_override,c=c)
         if check_stock:self._check_stock(c,items)
         box=n(b['data']['box_nutrients']);extra=sum((n(i['nutrients']) for i in items),ZERO)
-        return encode({'batch_id':batch_id,'batch_name':b['name'],'eaten_on':self._day(eaten_on),'meal':meal,
+        return encode({'batch_id':batch_id,'batch_name':b['name'],'eaten_on':day,'meal':meal,
                        'box_nutrients':box,'addon_items':items,'addon_nutrients':extra,
                        'total_nutrients':box+extra,'addon_version':addons['version'],
                        'box_sources':b['data']['sources']})
 
     def _apply_meal(self,c,payload):
         b=self._batch(c,payload['batch_id'])
+        self._check_meal_date(c,payload['batch_id'],payload['eaten_on'])
         if b['remaining_boxes']<=0:raise ValueError('No boxes remaining')
         self._check_stock(c,payload['addon_items'])
         event=uid()
@@ -449,6 +459,7 @@ class NutritionService:
                     plan=self._addons(c,new['batch_id'])
                     new.update({'addon_items':plan['data']['items'],'addon_version':plan['version']})
                 else:new['addon_items']=self._historical_addons(c,old['addon_items'],changes['addon_override'])
+            if 'date' in changes or changing_batch:self._check_meal_date(c,new['batch_id'],new['eaten_on'])
             new['addon_nutrients']=encode(sum((n(i['nutrients']) for i in new['addon_items']),ZERO))
             new['total_nutrients']=encode(n(new['box_nutrients'])+n(new['addon_nutrients']))
             if new==old:raise ValueError('No changes to event')
@@ -466,6 +477,8 @@ class NutritionService:
     def _apply_correction(self,c,payload):
         event=self._event(c,payload['event_id']);old=payload['old'];new=payload['new']
         if event['data']!=old:raise ValueError('Event changed; regenerate preview')
+        if (old['batch_id'],old['eaten_on'])!=(new['batch_id'],new['eaten_on']):
+            self._check_meal_date(c,new['batch_id'],new['eaten_on'])
         if old['batch_id']!=new['batch_id']:
             b=self._batch(c,new['batch_id'])
             if b['remaining_boxes']<=0:raise ValueError('No boxes remaining in target batch')
