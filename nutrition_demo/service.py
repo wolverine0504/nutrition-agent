@@ -349,6 +349,7 @@ class NutritionService:
 
     def _apply_meal(self,c,payload):
         b=self._batch(c,payload['batch_id'])
+        self._check_meal_date(c,payload['batch_id'],payload['eaten_on'])
         if b['remaining_boxes']<=0:raise ValueError('No boxes remaining')
         self._check_stock(c,payload['addon_items'])
         event=uid()
@@ -476,6 +477,8 @@ class NutritionService:
     def _apply_correction(self,c,payload):
         event=self._event(c,payload['event_id']);old=payload['old'];new=payload['new']
         if event['data']!=old:raise ValueError('Event changed; regenerate preview')
+        if (old['batch_id'],old['eaten_on'])!=(new['batch_id'],new['eaten_on']):
+            self._check_meal_date(c,new['batch_id'],new['eaten_on'])
         if old['batch_id']!=new['batch_id']:
             b=self._batch(c,new['batch_id'])
             if b['remaining_boxes']<=0:raise ValueError('No boxes remaining in target batch')

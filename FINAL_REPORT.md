@@ -23,7 +23,7 @@ People who meal-prep to nutrition targets cook one large recipe, divide it into 
 
 ## 2. System design and implementation
 
-![Figure 1. System architecture. Free text goes to the agent loop; approvals and most buttons and slash commands run without the model. All changes pass through the same validated service and PostgreSQL. The evaluation harness (right) drives the same controller code.](docs/report/architecture.svg)
+![Figure 1. System architecture. Free text goes to the agent loop; approvals and most buttons and slash commands run without the model. All changes pass through the same validated service and PostgreSQL. The evaluation harness (right) drives the same controller code.](docs/report/architecture.png)
 
 *Figure 1. System architecture. Free text goes to the agent loop. Approvals and most buttons and slash commands run without a model call (Section 2.1). All changes pass through the same validated service into PostgreSQL. The evaluation harness (right) runs the same controller code.*
 
@@ -197,7 +197,7 @@ The agent gains 10.8 points of accuracy for 2.1× the tokens and model calls, 21
 | Order and reply | 6 | 16 |
 | State, order, and reply | 12 | 4 |
 
-The agent's advantage is largest where a correct answer needs a second step after a lookup. On preparation, all 9 baseline failures asked for details the request already contained; on nutrition, 5 of its 9 failures used invalid tool arguments it could not recover from within the turn. The baseline wins on **corrections**, where its fixed macro is exactly the needed find → preview sequence and the agent sometimes took another path. Both do poorly on **unanswerable** questions: model text is never displayed, so neither can say "sodium is not tracked" without a tool result that says it.
+The largest gap was in preparation. All 28 tasks tested previews that the user rejected. They did not exercise approval, inventory deduction, or batch creation. All nine baseline failures asked for details already given. In nutrition, five of nine baseline failures used invalid tool arguments. The baseline won on corrections with its fixed lookup-and-preview workflow. Both struggled with unanswerable questions because the interface displays only tool results.
 
 We fixed the agent using failures on the original 50 tasks (Section 6.2), so its 97.3% there overstates generalization; the 150 new tasks (83.3%) are the fairer estimate.
 
